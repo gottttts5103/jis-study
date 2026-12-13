@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14243a">
+<title>JIS Study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#243247;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+header{background:#14243a;color:white;padding:25px 20px}
+header h1{margin:0;font-size:26px}
+header p{margin:7px 0 0;color:#cbd5e1;font-size:13px}
+main{padding:20px;max-width:600px;margin:auto}
+.card{background:white;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 3px 12px #0000000c}
+.tag{color:#2672bb;font-size:13px;font-weight:bold}
+h2{font-size:19px;line-height:1.6;margin:12px 0}
+.option{display:block;width:100%;text-align:left;padding:15px;margin:10px 0;border:1px solid #d9e0e9;border-radius:12px;background:white;color:#243247;font-size:15px;line-height:1.5}
+.option:disabled{opacity:1}
+.option.correct{background:#e5f6eb;border-color:#239653}
+.option.wrong{background:#fff0ef;border-color:#d9534f}
+button{cursor:pointer}
+#feedback{line-height:1.7;margin-top:16px}
+.primary{background:#1769aa;color:white;border:0;border-radius:12px;padding:15px;width:100%;font-size:16px;font-weight:bold;margin-top:12px}
+.secondary{background:#e9eef5;color:#243247;border:0;border-radius:10px;padding:12px}
+.stats{display:flex;justify-content:space-between;font-size:14px}
+small{color:#718096}
+</style>
+</head>
+<body>
+<header>
+<h1>JIS Study</h1>
+<p>自分専用・JIS規格学習アプリ</p>
+</header>
+<main>
+<div class="card">
+<div class="stats">
+<span>学習規格</span><strong>JIS Z 8808</strong>
+</div>
+<p><small>これまでの学習成績</small></p>
+<div class="stats">
+<span>回答数：<strong id="total">0</strong></span>
+<span>正解数：<strong id="correct">0</strong></span>
+<span>正答率：<strong id="rate">0%</strong></span>
+</div>
+</div>
+
+<div class="card">
+<div class="tag" id="category">基礎知識</div>
+<p><small id="number">第1問</small></p>
+<h2 id="question">問題を読み込み中...</h2>
+<div id="options"></div>
+<div id="feedback" aria-live="polite"></div>
+<button class="primary" id="next" hidden>次の問題へ</button>
+</div>
+
+<div class="card">
+<strong>学習メニュー</strong>
+<p><small>間違えた問題を復習できます。</small></p>
+<button class="secondary" onclick="review()">間違えた問題を復習</button>
+<button class="secondary" onclick="resetStats()">学習記録をリセット</button>
+</div>
+</main>
+
+<script>
+// 問題はこの配列に追加していく
+// 規格ごとに分けて管理できる構造
+const questionData = {
+ "JIS Z 8808": [
+  {
+   category:"基礎知識",
+   question:"JIS Z 8808が主に対象としている測定はどれ？",
+   options:[
+    "排ガス中のダスト濃度の測定",
+    "水質中の重金属濃度の測定",
+    "騒音レベルの測定",
+    "土壌中の油分の測定"
+   ],
+   answer:0,
+   explanation:"JIS Z 8808は、排ガス中のダスト濃度を測定する方法に関する規格です。"
+  }
+ ]
+};
+
+let questions = questionData["JIS Z 8808"];
+let index = 0;
+let answered = false;
+let wrongList = [];
+
+let history = JSON.parse(localStorage.getItem("jisHistory") || '{"total":0,"correct":0}');
+
+function save(){
+ localStorage.setItem("jisHistory",JSON.stringify(history));
+ document.getElementById("total").textContent=history.total;
+ document.getElementById("correct").textContent=history.correct;
+ document.getElementById("rate").textContent=
+ history.total ? Math.round(history.correct/history.total*100)+"%" : "0%";
+}
+
+function showQuestion(){
+ answered=false;
+ const q=questions[index];
+ document.getElementById("category").textContent=q.category;
+ document.getElementById("number").textContent=`第${index+1}問 / ${questions.length}問`;
+ document.getElementById("question").textContent=q.question;
+ document.getElementById("feedback").textContent="";
+ document.getElementById("next").hidden=true;
+
+ const area=document.getElementById("options");
+ area.innerHTML="";
+
+ q.options.forEach((option,i)=>{
+  const btn=document.createElement("button");
+  btn.className="option";
+  btn.textContent=["① ","② ","③ ","④ "][i]+option;
+  btn.onclick=()=>checkAnswer(i);
+  area.appendChild(btn);
+ });
+}
+
+function checkAnswer(selected){
+ if(answered)return;
+ answered=true;
+
+ const q=questions[index];
+ const buttons=document.querySelectorAll(".option");
+ buttons.forEach((b,i)=>{
+  b.disabled=true;
+  if(i===q.answer)b.classList.add("correct");
+  if(i===selected && selected!==q.answer)b.classList.add("wrong");
+ });
+
+ history.total++;
+ if(selected===q.answer){
+  history.correct++;
+  document.getElementById("feedback").innerHTML="<strong>正解！</strong><br>";
+ }else{
+  document.getElementById("feedback").innerHTML="<strong>不正解。</strong><br>";
+  const originalIndex=questionData["JIS Z 8808"].indexOf(q);
+  if(!wrongList.includes(originalIndex))wrongList.push(originalIndex);
+ }
+ document.getElementById("feedback").innerHTML+=q.explanation;
+ document.getElementById("next").hidden=false;
+ save();
+}
+
+document.getElementById("next").onclick=()=>{
+ index=(index+1)%questions.length;
+ showQuestion();
+};
+
+function review(){
+ if(wrongList.length===0){
+  alert("復習する問題はありません！");
+  return;
+ }
+ questions=wrongList.map(i=>questionData["JIS Z 8808"][i]);
+ index=0;
+ wrongList=[];
+ showQuestion();
+}
+
+function resetStats(){
+ if(confirm("学習記録をリセットしますか？")){
+  history={total:0,correct:0};
+  localStorage.setItem("jisHistory",JSON.stringify(history));
+  save();
+ }
+}
+
+save();
+showQuestion();
+</script>
+</body>
+</html>
